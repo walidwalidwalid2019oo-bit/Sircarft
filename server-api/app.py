@@ -26,6 +26,19 @@ TOKEN_PLACEHOLDERS = {
     "replace_with_a_random_32_plus_character_secret",
     "put_your_server_token_here",
 }
+# Reject common setup-template phrases even when a user appends characters to
+# make the example look long enough to pass the minimum-length check.
+TOKEN_PLACEHOLDER_MARKERS = (
+    "replacewith",
+    "putyour",
+    "changeme",
+    "changeit",
+    "placeholder",
+    "exampletoken",
+    "yourtoken",
+    "secretgoeshere",
+    "entersecret",
+)
 OWNER_ID = "single-tenant"
 security = HTTPBearer(auto_error=False)
 app = FastAPI(title="Sircarft Server API", version="0.1.0")
@@ -45,7 +58,12 @@ def configured_token() -> str:
 
 def token_is_configured() -> bool:
     token = configured_token()
-    return len(token) >= 32 and token.casefold() not in TOKEN_PLACEHOLDERS
+    compact = "".join(character for character in token.casefold() if character.isalnum())
+    looks_like_placeholder = (
+        token.casefold() in TOKEN_PLACEHOLDERS
+        or any(marker in compact for marker in TOKEN_PLACEHOLDER_MARKERS)
+    )
+    return len(token) >= 32 and not looks_like_placeholder
 
 
 def require_owner(
@@ -60,7 +78,12 @@ def require_owner(
             detail="A bearer token is required.",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    if not hmac.compare_digest(credentials.credentials, expected):
+    # HTTP bearer credentials may contain non-ASCII input. compare_digest(str, str)
+    # rejects non-ASCII strings with TypeError; UTF-8 bytes keep the comparison safe
+    # and ensure malformed credentials are rejected as 401 rather than 500.
+    supplied = credentials.credentials.encode("utf-8")
+    configured = expected.encode("utf-8")
+    if not hmac.compare_digest(supplied, configured):
         raise HTTPException(
             status_code=401,
             detail="Invalid bearer token.",
