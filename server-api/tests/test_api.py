@@ -43,6 +43,23 @@ def test_api_rejects_missing_server_token(monkeypatch, tmp_path):
         assert test_client.get("/v1/servers").status_code == 503
 
 
+@pytest.mark.parametrize(
+    "token",
+    [
+        "replace_with_a_random_32_plus_character_secret_extra",
+        "put_your_server_token_here_1234567890",
+        "please_change_me_before_deploy_1234567890",
+        "example_token_value_123456789012345",
+    ],
+)
+def test_api_rejects_extended_placeholder_tokens(monkeypatch, tmp_path, token):
+    monkeypatch.setenv("SIRCARFT_API_TOKEN", token)
+    monkeypatch.setenv("SIRCARFT_DB_PATH", str(tmp_path / "placeholder.sqlite3"))
+    with TestClient(api.app) as test_client:
+        assert test_client.get("/health").json()["status"] == "setup_required"
+        assert test_client.get("/v1/servers").status_code == 503
+
+
 def test_create_server_persists_a_queued_job_without_claiming_online(client):
     response = client.post(
         "/v1/servers",
