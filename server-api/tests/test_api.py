@@ -111,3 +111,20 @@ def test_create_rejects_blank_world_name(client):
         json=create_payload("   "),
     )
     assert response.status_code == 422
+
+
+def test_idempotency_key_rejects_non_ascii_letters():
+    with pytest.raises(api.HTTPException) as error:
+        api.validate_idempotency_key("request-create-é001")
+    assert error.value.status_code == 400
+
+
+@pytest.mark.parametrize("name", ["bad\\x7fname", "bad\\x85name"])
+def test_create_rejects_unicode_control_characters(client, name):
+    response = client.post(
+        "/v1/servers",
+        headers={**auth(), "Idempotency-Key": "request-control-0001"},
+        json=create_payload(name),
+    )
+    assert response.status_code == 422
+
