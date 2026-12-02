@@ -119,7 +119,7 @@ def test_idempotency_key_rejects_non_ascii_letters():
     assert error.value.status_code == 400
 
 
-@pytest.mark.parametrize("name", ["bad\\x7fname", "bad\\x85name"])
+@pytest.mark.parametrize("name", ["bad" + chr(0x7F) + "name", "bad" + chr(0x85) + "name"])
 def test_create_rejects_unicode_control_characters(client, name):
     response = client.post(
         "/v1/servers",
