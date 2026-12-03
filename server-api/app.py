@@ -9,6 +9,7 @@ import hmac
 import json
 import os
 import sqlite3
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
@@ -152,7 +153,7 @@ def job_record(row: sqlite3.Row) -> dict[str, str]:
 
 def validate_idempotency_key(value: str | None) -> str:
     key = (value or "").strip()
-    if not 16 <= len(key) <= 128 or not all(ch.isalnum() or ch in "-_.:" for ch in key):
+    if not 16 <= len(key) <= 128 or not all(("a" <= ch <= "z") or ("A" <= ch <= "Z") or ("0" <= ch <= "9") or ch in "-_.:" for ch in key):
         raise HTTPException(
             status_code=400,
             detail="Idempotency-Key must be 16–128 letters, numbers, or - _ . : characters.",
@@ -192,7 +193,7 @@ def create_server(
     db: sqlite3.Connection = Depends(get_database),
 ):
     name = request.name.strip()
-    if not name or any(ord(character) < 32 for character in name):
+    if not name or any(unicodedata.category(character) in {"Cc", "Cf"} for character in name):
         raise HTTPException(status_code=422, detail="World name must contain visible characters only.")
     key = validate_idempotency_key(idempotency_key)
     payload = {
