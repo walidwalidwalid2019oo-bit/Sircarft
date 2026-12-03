@@ -193,7 +193,7 @@ def create_server(
     db: sqlite3.Connection = Depends(get_database),
 ):
     name = request.name.strip()
-    if not name or any(unicodedata.category(character) == "Cc" for character in name):
+    if not name or any(unicodedata.category(character) in {"Cc", "Cf"} for character in name):
         raise HTTPException(status_code=422, detail="World name must contain visible characters only.")
     key = validate_idempotency_key(idempotency_key)
     payload = {
