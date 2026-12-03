@@ -128,3 +128,13 @@ def test_create_rejects_unicode_control_characters(client, name):
     )
     assert response.status_code == 422
 
+
+
+@pytest.mark.parametrize("name", ["hidden" + chr(0x200B) + "space", "hidden" + chr(0x2066) + "direction"])
+def test_create_rejects_invisible_format_characters(client, name):
+    response = client.post(
+        "/v1/servers",
+        headers={**auth(), "Idempotency-Key": "request-format-0001"},
+        json=create_payload(name),
+    )
+    assert response.status_code == 422
